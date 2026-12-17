@@ -2,11 +2,14 @@ import multer from "multer";
 import sharp from "sharp";
 import { mkdir, writeFile, rm } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { resolve, sep } from "node:path";
 import { randomBytes } from "node:crypto";
 import { badRequest } from "../utils/search.js";
 // Store only resized WebP files, never the original upload.
 export const upload = multer({ limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 0 } });
-export const uploadDir = fileURLToPath(new URL("../uploads/", import.meta.url));
+export const uploadDir = process.env.UPLOAD_DIR
+  ? resolve(process.env.UPLOAD_DIR) + sep
+  : fileURLToPath(new URL("../uploads/", import.meta.url));
 export async function removeFile(url) {
   if (/^\/api\/images\/[a-f0-9]{32}\.webp$/.test(url)) {
     await rm(uploadDir + url.split("/").pop(), { force: true });

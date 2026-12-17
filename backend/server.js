@@ -1,4 +1,5 @@
 import express from "express";
+import { fileURLToPath } from "node:url";
 import cookieParser from "cookie-parser";
 import mongoose from "mongoose";
 import User from "./models/User.js";
@@ -9,6 +10,12 @@ import { handleError } from "./middleware/errors.js";
 const app = express();
 const port = process.env.PORT || 3000;
 const frontend = process.env.FRONTEND_URL || "http://localhost:5173";
+if (process.env.NODE_ENV === "production" && !frontend.startsWith("https://")) {
+  throw new Error("Set FRONTEND_URL to the public HTTPS origin without a trailing slash.");
+}
+if (process.env.TRUST_PROXY_HOPS) {
+  app.set("trust proxy", Number(process.env.TRUST_PROXY_HOPS));
+}
 app.use(cors({ origin: frontend, credentials: true }));
 app.use((req, res, next) => {
   const origin = req.get("origin");
@@ -22,6 +29,10 @@ app.use((req, res, next) => {
 app.use(express.json());
 app.use(cookieParser());
 app.use("/api", api);
+if (process.env.NODE_ENV === "production") {
+  const dist = fileURLToPath(new URL("../frontend/dist/", import.meta.url));
+  app.use(express.static(dist, { index: "index.html" }));
+}
 app.use((req, res) => res.status(404).json({ message: "Route not found." }));
 app.use(handleError);
 
