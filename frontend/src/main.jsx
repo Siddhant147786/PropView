@@ -107,7 +107,7 @@ function App() {
           );
         const place = list[0]?.location.city || current.q || "Bengaluru";
         setCity(place);
-        setDemo(empty);
+        setDemo(empty || (list.length > 0 && list.every((p) => p.example)));
         setRows(search || mine ? list : list.slice(0, 3));
         setTotal(empty ? list.length : result.total);
         setAreas([]);
@@ -176,7 +176,7 @@ function App() {
   }
   async function open(p) {
     try {
-      setSelected(p.example ? p : (await api("properties/" + p._id)).property);
+      setSelected(p._id.startsWith("example-") ? p : (await api("properties/" + p._id)).property);
       setModal("detail");
     } catch (err) {
       setError(err.message);

@@ -69,6 +69,7 @@ export function Card({ property: p, open }) {
       </span>
       <span className="min-w-0">
         <strong className="block truncate">{p.title}</strong>
+        {p.example && <small className="block">Example listing</small>}
         <small className="block truncate">
           {[p.location.locality, p.location.city].filter(Boolean).join(", ")}
         </small>
@@ -96,12 +97,12 @@ const positions = {
   "HSR Layout": [61, 76],
 };
 const slots = [
-  [20, 23],
-  [77, 32],
-  [29, 75],
-  [61, 76],
-  [47, 44],
-  [85, 63],
+  [25, 18],
+  [70, 18],
+  [25, 49],
+  [70, 49],
+  [25, 80],
+  [70, 80],
 ];
 
 export function AreaMap({ areas, city, onPick, mode }) {

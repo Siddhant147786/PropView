@@ -24,6 +24,8 @@ Open http://localhost:5173. Vite forwards /api requests to port 3000. If the dat
 
 ## Project structure
 
+For demo data run `npm.cmd run seed` inside backend. This adds 30 fictional listings and an example owner only to the local propview_v2 database. Running it again skips existing sample IDs. The owner has a random discarded password. Register separately to create and manage your own listings.
+
 - Mongoose models in `backend/models` describe users and properties.
 - React components in `frontend/src` render the views. Start with `main.jsx` and follow requests through `api.js`.
 - Express routes in `backend/routes/api.js` run middleware and delegate to the functions in `backend/controllers`.

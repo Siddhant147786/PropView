@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 
 const propertySchema = new mongoose.Schema({
+  example: { type: Boolean, default: false },
   owner: {
     type: mongoose.Schema.Types.ObjectId,
     ref: "User",
