@@ -29,7 +29,7 @@ const titles = {
   about: "About PropView",
   privacy: "Privacy",
   terms: "Terms",
-  places: "Search with Google",
+  places: "Explore listed areas",
 };
 
 function App() {
@@ -57,6 +57,24 @@ function App() {
   };
   const patch = (values) => setForm((old) => ({ ...old, ...values }));
   const current = search || initial;
+  const [suggestions, setSuggestions] = useState([]);
+  useEffect(() => {
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        const data = await api(
+          "locations?q=" + encodeURIComponent(form.q.trim()),
+        );
+        if (active) setSuggestions(data.locations);
+      } catch {
+        if (active) setSuggestions([]);
+      }
+    }, 200);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [form.q, reload]);
   useEffect(() => {
     api("auth/me")
       .then((r) => setUser(r.user))
@@ -325,15 +343,7 @@ function App() {
                 <datalist id="locations">
                   {[
                     ...new Set([
-                      "Bengaluru",
-                      "HSR Layout",
-                      "Whitefield",
-                      "Hebbal",
-                      "Koramangala",
-                      "Mumbai",
-                      "Pune",
-                      "Delhi",
-                      "Hyderabad",
+                      ...suggestions,
                       ...areas.map((a) => a.locality),
                     ]),
                   ].map((x) => (
@@ -385,11 +395,9 @@ function App() {
                 {q}
               </button>
             ))}
-            {import.meta.env.VITE_GOOGLE_MAPS_KEY && (
-              <button type="button" onClick={() => setModal("places")}>
-                Google Places
-              </button>
-            )}
+            <button type="button" aria-label="Search areas" onClick={() => setModal("places")}>
+              Search areas
+            </button>
           </div>
         </form>
         <section id="explore">

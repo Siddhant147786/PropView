@@ -1,6 +1,20 @@
 import Property from "../models/Property.js";
 import { filters, listingFields, number, badRequest } from "../utils/search.js";
 import { removeFile } from "./images.js";
+export async function locations(req, res) {
+  const q = req.query.q ?? "";
+  if (typeof q !== "string" || q.length > 120) throw badRequest("Invalid location");
+  const names = await Property.aggregate([
+    { $project: { name: ["$location.city", "$location.locality"] } },
+    { $unwind: "$name" },
+    { $match: { name: { $type: "string", $ne: "", $regex: RegExp.escape(q.trim()), $options: "i" } } },
+    { $group: { _id: "$name" } },
+    { $sort: { _id: 1 } },
+    { $limit: 20 },
+  ]).collation({ locale: "en", strength: 2 });
+  res.json({ locations: names.map(row => row._id) });
+}
+
 export async function create(req, res) {
   const property = await Property.create({ ...listingFields(req.body), owner: req.user.id });
   res.status(201).json({ property });

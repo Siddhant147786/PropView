@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 
 const db = "propview_test_" + randomUUID();
 process.env.NODE_ENV = "test";
+for (const key of ["CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET"]) delete process.env[key];
 process.env.MONGODB_URI = "mongodb://127.0.0.1:27017/" + db;
 process.env.JWT_SECRET = randomUUID();
 process.env.PORT = "0";
@@ -71,6 +72,9 @@ test("owner permissions, listing filters, neighbourhood prices and deletion", as
   await request("properties", 400, "POST", {}, owner);
   const create = await request("properties", 201, "POST", listing, owner);
   const path = "properties/" + (await create.json()).property._id;
+  const locations = await request("locations?q=hsr", 200);
+  assert.deepEqual((await locations.json()).locations, ["HSR"]);
+  assert.deepEqual((await (await request("locations?q=.*", 200)).json()).locations, []);
   await request(path, 200);
   await request(path, 403, "PUT", { price: 1 }, other);
   await request(path, 403, "DELETE", {}, other);

@@ -115,17 +115,9 @@ export function Places({ onChoose, localSearch = false }) {
     const timer = setTimeout(async () => {
       try {
         const result = await api(
-          "properties?limit=50&q=" + encodeURIComponent(term.trim()),
+          "locations?q=" + encodeURIComponent(term.trim()),
         );
-        const locations = result.properties.flatMap(({ location }) => [
-          location.city,
-          location.locality,
-        ]);
-        const options = [...new Set(locations)].filter(
-          (name) =>
-            name && name.toLowerCase().includes(term.trim().toLowerCase()),
-        );
-        if (active) setMatches(options.slice(0, 8));
+        if (active) setMatches(result.locations);
       } catch {
         if (active) setMatches([]);
       }
@@ -138,7 +130,11 @@ export function Places({ onChoose, localSearch = false }) {
   const callback = useRef(onChoose);
   callback.current = onChoose;
   useEffect(() => {
-    if (!import.meta.env.VITE_GOOGLE_MAPS_KEY) return;
+    if (
+      import.meta.env.VITE_ENABLE_PLACES !== "true" ||
+      !import.meta.env.VITE_GOOGLE_MAPS_KEY
+    )
+      return;
     let active = true;
     const el = host.current;
     loadPlaces()
@@ -340,17 +336,18 @@ export function Editor({ property, done, changed }) {
         {input("state", "State")}
         {input("pincode", "PIN code")}
       </div>
-      {import.meta.env.VITE_GOOGLE_MAPS_KEY && (
-        <div>
-          Link a Google place (optional)
-          <Places onChoose={(_, id) => setPlace(id)} />
-          {place && (
-            <button type="button" onClick={() => setPlace("")}>
-              Remove linked place
-            </button>
-          )}
-        </div>
-      )}
+      {import.meta.env.VITE_ENABLE_PLACES === "true" &&
+        import.meta.env.VITE_GOOGLE_MAPS_KEY && (
+          <div>
+            Link a Google place (optional)
+            <Places onChoose={(_, id) => setPlace(id)} />
+            {place && (
+              <button type="button" onClick={() => setPlace("")}>
+                Remove linked place
+              </button>
+            )}
+          </div>
+        )}
       <label>
         Amenities, separated by commas
         <input name="amenities" defaultValue={p?.amenities.join(", ")} />

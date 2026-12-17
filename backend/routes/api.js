@@ -29,6 +29,7 @@ router.get("/properties/:id", listings.detail);
 router.put("/properties/:id", authenticate, ownedProperty, listings.update);
 router.delete("/properties/:id", authenticate, ownedProperty, listings.remove);
 router.get("/neighbourhoods", listings.neighbourhoods);
+router.get("/locations", listings.locations);
 // A mounted disk may contain other files. Only serve generated photo names.
 router.get("/images/:name", (req, res) => {
   if (!/^[a-f0-9]{32}\.webp$/.test(req.params.name)) return res.sendStatus(404);
