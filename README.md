@@ -33,7 +33,7 @@ Open http://localhost:5173. Vite forwards /api requests to port 3000. If the dat
 
 - Configure the backend Google OAuth settings, then set VITE_GOOGLE_LOGIN=true in frontend/.env for the Google sign-in button.
 - For Google address suggestions, add VITE_GOOGLE_MAPS_KEY to frontend/.env. Use a browser key restricted to your allowed website origins and the Maps JavaScript and Places APIs. The search form offers Google Places and the owner form can link a Place ID. Manual search and listing entry also work without keys.
-- PropGuide requires OPENAI_API_KEY on the backend. Keep secrets out of all VITE_ variables. Restart both processes after changing environment files.
+- PropGuide requires GEMINI_API_KEY on the backend. Keep secrets out of all VITE_ variables. Restart both processes after changing environment files.
 
 ## Checks
 

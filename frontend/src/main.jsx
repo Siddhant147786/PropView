@@ -623,7 +623,7 @@ function App() {
             <p>
               Listing addresses and photos are public. We use a cookie to keep
               you signed in. When configured, PropGuide sends your question and
-              selected listing details to OpenAI.
+              selected listing details to Google Gemini.
             </p>
           )}
           {modal === "terms" && (

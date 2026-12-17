@@ -10,7 +10,8 @@ process.env.PORT = "0";
 process.env.GOOGLE_CLIENT_ID = "test";
 process.env.GOOGLE_CLIENT_SECRET = "test";
 process.env.GOOGLE_REDIRECT_URI = "http://localhost:3000/api/auth/google/callback";
-delete process.env.OPENAI_API_KEY;
+delete process.env.GEMINI_API_KEY;
+delete process.env.GEMINI_MODEL;
 const { server } = await import("./server.js");
 if (!server.listening) await new Promise(resolve => server.once("listening", resolve));
 const base = "http://127.0.0.1:" + server.address().port + "/api/";
@@ -110,15 +111,15 @@ test("PropGuide handles missing configuration and a simulated provider response"
   const original = global.fetch;
   let sent;
   t.mock.method(global, "fetch", (url, opts) => {
-    if (url !== "https://api.openai.com/v1/responses") return original(url, opts);
+    if (url !== "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent") return original(url, opts);
     sent = opts.body;
-    return Response.json({ output: [{ content: [{ type: "output_text", text: "Sample" }] }] });
+    return Response.json({ candidates: [{ content: { parts: [{ text: "Sample" }] } }] });
   });
-  process.env.OPENAI_API_KEY = "fake";
+  process.env.GEMINI_API_KEY = "fake";
   const reply = await request("propguide", 200, "POST", body, cookie);
   assert.equal((await reply.json()).answer, "Sample");
   assert.doesNotMatch(sent, /Private street|passwordHash|owner/);
-  delete process.env.OPENAI_API_KEY;
+  delete process.env.GEMINI_API_KEY;
 });
 
 test("simulated Google callback creates one account across two logins", async t => {
