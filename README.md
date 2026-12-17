@@ -34,7 +34,7 @@ For demo data run `npm.cmd run seed` inside backend. This adds 30 fictional list
 ## Optional integrations
 
 - Configure the backend Google OAuth settings, then set VITE_GOOGLE_LOGIN=true in frontend/.env for the Google sign-in button.
-- For Google address suggestions, add VITE_GOOGLE_MAPS_KEY to frontend/.env. Use a browser key restricted to your allowed website origins and the Maps JavaScript and Places APIs. The search form offers Google Places and the owner form can link a Place ID. Manual search and listing entry also work without keys.
+- Area suggestions come from MongoDB through GET /api/locations. Google Places is off by default. If billing and API permissions are later configured, set VITE_ENABLE_PLACES=true and VITE_GOOGLE_MAPS_KEY in frontend/.env and rebuild.
 - PropGuide requires GEMINI_API_KEY on the backend. Keep secrets out of all VITE_ variables. Restart both processes after changing environment files.
 
 ## Checks
@@ -49,4 +49,10 @@ Use a Node 24 service from the repository root. Build with `npm run build`, star
 - Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET on the backend. Give the app key Folder Manager access only to the propview folder for uploads and deletion. Run backend/grant-folder.ps1 locally for this one-time grant. Keep Root credentials out of the app. With all three settings absent the app uses local files, which require a persistent UPLOAD_DIR. Existing local files still need their original disk.
 - Set TRUST_PROXY_HOPS only to the verified number of trusted reverse proxies in front of the service.
 - Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI and GEMINI_API_KEY privately on the server. Register the public origin and the exact HTTPS /api/auth/google/callback URL with Google OAuth.
-- At build time set VITE_GOOGLE_LOGIN=true and VITE_GOOGLE_MAPS_KEY to a separate browser key restricted to the public site and only Maps JavaScript API and Places API (New). Enable those services and link active billing. Never put server secrets in VITE_ variables.
+- At build time set VITE_GOOGLE_LOGIN=true for Google login. Never put server secrets in VITE_ variables.
+
+### Render Blueprint
+
+Select New → Blueprint in Render and connect the PropView repository. The root render.yaml sets up one free web service and generates a fresh session secret. Fill the seven prompted settings with the matching values from backend/.env. Use the Atlas MONGODB_URI, not LOCAL_MONGODB_URI. Keep local URLs and DNS overrides out of Render. Allow the service's outbound IP ranges in Atlas Network Access. Render supplies RENDER_EXTERNAL_URL automatically.
+
+Register the resulting public HTTPS origin and its /api/auth/google/callback URL in Google Cloud. Check /api/health, sign in, and verify a test listing and photo. Google Places billing is not needed for this configuration.

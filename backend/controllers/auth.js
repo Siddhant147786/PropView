@@ -3,7 +3,7 @@ import jwt from "jsonwebtoken";
 import User from "../models/User.js";
 import { OAuth2Client } from "google-auth-library";
 import { randomBytes } from "node:crypto";
-const frontend = process.env.FRONTEND_URL || "http://localhost:5173";
+import { frontend, googleRedirect } from "../config.js";
 const cookie = { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" };
 export async function register(req, res) {
   const { username, password } = req.body || {};
@@ -82,9 +82,9 @@ export function logout(req, res) {
   res.json({ message: "Logged out." });
 }
 
-const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI } = process.env;
-const google = GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET && GOOGLE_REDIRECT_URI
-  ? new OAuth2Client(GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI)
+const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET } = process.env;
+const google = GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET
+  ? new OAuth2Client(GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, googleRedirect)
   : null;
 
 export function googleLogin(req, res) {

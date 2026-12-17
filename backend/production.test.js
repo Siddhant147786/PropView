@@ -8,9 +8,12 @@ test("production serves the built app and protects API configuration", async t =
   const db = "propview_smoke_" + randomUUID();
   const origin = "https://propview.example";
   Object.assign(process.env, {
-    NODE_ENV: "production", PORT: "0", FRONTEND_URL: origin,
+    NODE_ENV: "production", PORT: "0", RENDER_EXTERNAL_URL: origin,
+    GOOGLE_CLIENT_ID: "test", GOOGLE_CLIENT_SECRET: "test",
     MONGODB_URI: "mongodb://127.0.0.1:27017/" + db, JWT_SECRET: randomUUID(),
   });
+  delete process.env.FRONTEND_URL;
+  delete process.env.GOOGLE_REDIRECT_URI;
   const { server } = await import("./server.js");
   t.after(async () => {
     server.close();
@@ -20,6 +23,8 @@ test("production serves the built app and protects API configuration", async t =
   if (!server.listening) await new Promise(resolve => server.once("listening", resolve));
   const base = "http://127.0.0.1:" + server.address().port;
   const html = await (await fetch(base)).text();
+  const auth = await fetch(base + "/api/auth/google", { redirect: "manual" });
+  assert.equal(new URL(auth.headers.get("location")).searchParams.get("redirect_uri"), origin + "/api/auth/google/callback");
   assert.match(html, /PropView/);
   const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)];
   assert.ok(assets.length >= 2);

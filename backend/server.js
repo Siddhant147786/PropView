@@ -7,10 +7,10 @@ import User from "./models/User.js";
 import cors from "cors";
 import api from "./routes/api.js";
 import { handleError } from "./middleware/errors.js";
+import { frontend } from "./config.js";
 
 const app = express();
 const port = process.env.PORT || 3000;
-const frontend = process.env.FRONTEND_URL || "http://localhost:5173";
 const production = process.env.NODE_ENV === "production";
 if (production) {
   if (!frontend.startsWith("https://") || new URL(frontend).origin !== frontend) {
