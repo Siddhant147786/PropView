@@ -97,16 +97,44 @@ function loadPlaces() {
       script.src =
         "https://maps.googleapis.com/maps/api/js?libraries=places&key=" +
         encodeURIComponent(import.meta.env.VITE_GOOGLE_MAPS_KEY);
-      script.onload = () => resolve(window.google.maps.places);
+      script.onload = () => resolve(window.google?.maps?.places);
       script.onerror = reject;
       document.head.append(script);
     });
   return maps;
 }
 
-export function Places({ onChoose }) {
+export function Places({ onChoose, localSearch = false }) {
   const host = useRef();
   const [failed, setFailed] = useState(false);
+  const [term, setTerm] = useState("");
+  const [matches, setMatches] = useState([]);
+  useEffect(() => {
+    if (!localSearch) return;
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        const result = await api(
+          "properties?limit=50&q=" + encodeURIComponent(term.trim()),
+        );
+        const locations = result.properties.flatMap(({ location }) => [
+          location.city,
+          location.locality,
+        ]);
+        const options = [...new Set(locations)].filter(
+          (name) =>
+            name && name.toLowerCase().includes(term.trim().toLowerCase()),
+        );
+        if (active) setMatches(options.slice(0, 8));
+      } catch {
+        if (active) setMatches([]);
+      }
+    }, 200);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [term, localSearch]);
   const callback = useRef(onChoose);
   callback.current = onChoose;
   useEffect(() => {
@@ -119,6 +147,7 @@ export function Places({ onChoose }) {
         const widget = new places.PlaceAutocompleteElement({
           includedRegionCodes: ["in"],
         });
+        widget.addEventListener("gmp-error", () => active && setFailed(true));
         widget.addEventListener("gmp-select", ({ placePrediction }) => {
           callback.current(
             placePrediction.mainText?.text ||
@@ -135,9 +164,40 @@ export function Places({ onChoose }) {
     };
   }, []);
   return (
-    <div ref={host}>
+    <div className="stack">
+      <div ref={host} hidden={failed} />
       {failed && (
-        <small>Suggestions unavailable. Type the address manually.</small>
+        <small role="status">
+          Google suggestions unavailable.{" "}
+          {localSearch
+            ? "Search the listed areas below."
+            : "Enter the address manually above."}
+        </small>
+      )}
+      {localSearch && (
+        <>
+          <label>
+            Search listed areas
+            <input
+              type="search"
+              placeholder="Type a city or locality"
+              value={term}
+              onChange={(e) => setTerm(e.target.value)}
+            />
+          </label>
+          <div className="flex flex-wrap gap-2">
+            {matches.map((name) => (
+              <button
+                className="secondary"
+                key={name}
+                type="button"
+                onClick={() => onChoose(name)}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        </>
       )}
     </div>
   );

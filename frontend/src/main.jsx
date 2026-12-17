@@ -176,7 +176,11 @@ function App() {
   }
   async function open(p) {
     try {
-      setSelected(p._id.startsWith("example-") ? p : (await api("properties/" + p._id)).property);
+      setSelected(
+        p._id.startsWith("example-")
+          ? p
+          : (await api("properties/" + p._id)).property,
+      );
       setModal("detail");
     } catch (err) {
       setError(err.message);
@@ -607,6 +611,7 @@ function App() {
           )}
           {modal === "places" && (
             <Places
+              localSearch
               onChoose={(q) => {
                 close();
                 run({ ...form, q });
