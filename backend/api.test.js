@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 import { randomUUID } from "node:crypto";
 
 const db = "propview_test_" + randomUUID();
+process.env.NODE_ENV = "test";
 process.env.MONGODB_URI = "mongodb://127.0.0.1:27017/" + db;
 process.env.JWT_SECRET = randomUUID();
 process.env.PORT = "0";
@@ -37,6 +38,15 @@ async function account(username) {
   const login = await request("auth/login", 200, "POST", body);
   return login.headers.get("set-cookie").split(";")[0];
 }
+
+test("public file boundaries and origin checks", async () => {
+  await request("images/notes.txt", 404);
+  await request("images/" + "a".repeat(32) + ".webp", 404);
+  const denied = await fetch(base + "auth/logout", { method: "POST", headers: { Origin: "https://unrelated.example" } });
+  assert.equal(denied.status, 403);
+  const response = await request("auth/login", 400, "POST", {});
+  assert.equal(response.headers.get("cache-control"), "no-store");
+});
 
 test("login, current user, logout and OAuth state", async () => {
   const cookie = await account("sam");
