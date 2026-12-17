@@ -97,6 +97,10 @@ function App() {
           }
         }
         if (cancelled) return;
+        if (page > 1 && !result.properties.length) {
+          setPage(Math.max(1, Math.ceil(result.total / 12)));
+          return;
+        }
         const empty =
           !mine && !result.total && !(await api("properties?limit=1")).total;
         if (cancelled) return;

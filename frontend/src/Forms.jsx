@@ -273,7 +273,8 @@ export function Editor({ property, done, changed }) {
       if (saved) {
         setP(saved);
         changed();
-        e.target.reset();
+        // Keep the listing details for a retry and clear only the file picker.
+        e.target.elements.photos.value = "";
         setError(
           "Listing saved. Check uploaded photos before retrying. " +
             err.message,

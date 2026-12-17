@@ -57,7 +57,13 @@ try {
     locality: "Kothrud",
   }))
     await fill(key, value);
+  await page.locator('dialog input[type="file"]').setInputFiles({
+    name: "broken.png", mimeType: "image/png", buffer: Buffer.from("invalid"),
+  });
   await click("Publish listing");
+  await page.getByText(/Listing saved. Check uploaded photos/).waitFor();
+  assert.equal(await page.locator('dialog [name="title"]').inputValue(), "Test Flat");
+  await click("Save changes");
   await click("Edit listing");
   await fill("title", "Changed title");
   await click("Save changes");
