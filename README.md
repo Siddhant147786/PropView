@@ -46,6 +46,7 @@ Run `npm.cmd test` in backend. In frontend, use `npm.cmd run build` and `npm.cmd
 Use a Node 24 service from the repository root. Build with `npm run build`, start with `npm start`, and check `/api/health`. Express serves the compiled React page and API on one origin. Root startup reads the host environment. Local development still uses the two commands above.
 
 - Set NODE_ENV=production, FRONTEND_URL to the exact HTTPS origin without a trailing slash, MONGODB_URI to a hosted database, and JWT_SECRET to a new random secret. Allow database connections from your service. Local sample records are not automatically copied.
-- Mount a persistent disk and set UPLOAD_DIR to its dedicated photo directory. Run one instance. Set TRUST_PROXY_HOPS only to the verified number of trusted reverse proxies in front of the service.
+- Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET on the backend. Give the key Editor access to the propview folder. Verify upload and deletion before publishing. With all three settings absent the app uses local files, which require a persistent UPLOAD_DIR. Existing local files still need their original disk.
+- Set TRUST_PROXY_HOPS only to the verified number of trusted reverse proxies in front of the service.
 - Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI and GEMINI_API_KEY privately on the server. Register the public origin and the exact HTTPS /api/auth/google/callback URL with Google OAuth.
 - At build time set VITE_GOOGLE_LOGIN=true and VITE_GOOGLE_MAPS_KEY to a separate browser key restricted to the public site and only Maps JavaScript API and Places API (New). Enable those services and link active billing. Never put server secrets in VITE_ variables.

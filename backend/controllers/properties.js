@@ -53,8 +53,8 @@ export async function update(req, res) {
 }
 
 export async function remove(req, res) {
-  await req.property.deleteOne();
   await Promise.all(req.property.images.map(removeFile));
+  await req.property.deleteOne();
   res.sendStatus(204);
 }
 
