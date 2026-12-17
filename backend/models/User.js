@@ -8,9 +8,10 @@ const userSchema = new mongoose.Schema({
     lowercase: true,
     trim: true,
   },
+  googleId: { type: String, unique: true, sparse: true },
   passwordHash: {
     type: String,
-    required: true,
+    required: function () { return !this.googleId; },
     select: false,
   },
 }, { timestamps: true });
