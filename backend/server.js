@@ -1,4 +1,5 @@
 import express from "express";
+import dns from "node:dns";
 import { fileURLToPath } from "node:url";
 import cookieParser from "cookie-parser";
 import mongoose from "mongoose";
@@ -52,6 +53,10 @@ app.use(handleError);
 export let server;
 try {
   if (!process.env.JWT_SECRET) throw new Error("JWT_SECRET is missing.");
+  // Optional process-local resolver for networks that block MongoDB SRV lookups.
+  if (process.env.MONGODB_URI?.startsWith("mongodb+srv://") && process.env.MONGODB_DNS_SERVER) {
+    dns.setServers([process.env.MONGODB_DNS_SERVER]);
+  }
   await mongoose.connect(process.env.MONGODB_URI);
   await User.init();
   console.log("Connected to MongoDB");

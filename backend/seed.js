@@ -28,7 +28,7 @@ function id(label) {
 }
 
 try {
-  const uri = new URL(process.env.MONGODB_URI);
+  const uri = new URL(process.env.LOCAL_MONGODB_URI || process.env.MONGODB_URI);
   if (!["127.0.0.1", "localhost"].includes(uri.hostname) || uri.pathname !== "/propview_v2") {
     throw new Error("Seed only the local propview_v2 database.");
   }
