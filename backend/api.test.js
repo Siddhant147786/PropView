@@ -50,3 +50,29 @@ test("login, current user, logout and OAuth state", async () => {
   assert.ok(new URL(start.headers.get("location")).searchParams.get("state"));
   await request("auth/google/callback?state=wrong&code=example", 400);
 });
+
+test("owner permissions, listing filters, neighbourhood prices and deletion", async () => {
+  const owner = await account("owner");
+  const other = await account("other");
+  const listing = { title: "Park", price: 1000, propertyType: "Flat", bedrooms: 2, listingType: "sale",
+    location: { address: "1 Main", locality: "HSR", city: "Bengaluru", latitude: 12, longitude: 77 } };
+  await request("properties", 401, "POST", listing);
+  await request("properties", 400, "POST", {}, owner);
+  const create = await request("properties", 201, "POST", listing, owner);
+  const path = "properties/" + (await create.json()).property._id;
+  await request(path, 200);
+  await request(path, 403, "PUT", { price: 1 }, other);
+  await request(path, 403, "DELETE", {}, other);
+  await request(path, 200, "PUT", { price: 2000 }, owner);
+  await request("properties", 201, "POST", { ...listing, listingType: "rent" }, other);
+  const mine = await request("properties/mine", 200, "GET", undefined, owner);
+  assert.equal((await mine.json()).total, 1);
+  const result = await request("properties?city=bengaluru&bedrooms=2&minPrice=1500&q=hsr&sort=priceAsc", 200);
+  assert.equal((await result.json()).total, 1);
+  await request("properties?minPrice=abc", 400);
+  await request("properties?limit=0", 400);
+  const stats = await request("neighbourhoods?city=Bengaluru", 200);
+  assert.equal((await stats.json()).neighbourhoods[0].averagePrice, 2000);
+  await request(path, 204, "DELETE", {}, owner);
+  await request(path, 404);
+});

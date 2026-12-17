@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import User from "./models/User.js";
+import Property from "./models/Property.js";
 import cors from "cors";
 import { rateLimit } from "express-rate-limit";
 import { OAuth2Client } from "google-auth-library";
@@ -170,6 +171,176 @@ app.get("/api/auth/google/callback", async (req, res) => {
   }, { upsert: true, returnDocument: "after" });
   setLoginCookie(res, user);
   res.redirect(frontend);
+});
+
+
+// Search uses exact, case-insensitive matches for structured fields.
+function badRequest(message) {
+  return Object.assign(new Error(message), { status: 400 });
+}
+
+function number(value, name, max = Number.MAX_SAFE_INTEGER, integer = false) {
+  if (!["string", "number"].includes(typeof value) || !String(value).trim() ||
+      !Number.isFinite(Number(value)) || Number(value) < 0 || Number(value) > max ||
+      (integer && !Number.isInteger(Number(value)))) {
+    throw badRequest("Invalid " + name);
+  }
+  return Number(value);
+}
+
+function filters(query) {
+  const filter = {};
+  for (const key of ["city", "locality", "state", "propertyType", "listingType", "q", "placeId"]) {
+    if (query[key] === undefined) continue;
+    if (typeof query[key] !== "string" || !query[key].trim() || query[key].length > 120) {
+      throw badRequest("Invalid " + key);
+    }
+    const value = query[key].trim();
+    const escaped = RegExp.escape(value);
+    if (key === "q") {
+      filter.$or = ["title", "location.city", "location.locality", "location.address"]
+        .map(field => ({ [field]: new RegExp(escaped, "i") }));
+    } else if (key === "listingType") {
+      if (!["rent", "sale"].includes(value)) throw badRequest("Invalid listingType");
+      filter.listingType = value;
+    } else if (key === "placeId") {
+      filter["location.placeId"] = value;
+    } else {
+      const field = key === "propertyType" ? key : "location." + key;
+      filter[field] = new RegExp("^" + escaped + "$", "i");
+    }
+  }
+  if (query.bedrooms !== undefined) filter.bedrooms = number(query.bedrooms, "bedrooms", 100, true);
+  if (query.minPrice !== undefined || query.maxPrice !== undefined) {
+    const min = number(query.minPrice ?? 0, "minPrice");
+    const max = number(query.maxPrice ?? Number.MAX_SAFE_INTEGER, "maxPrice");
+    if (min > max) throw badRequest("Minimum price exceeds maximum.");
+    filter.price = { $gte: min, $lte: max };
+  }
+  return filter;
+}
+
+function listingFields(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) throw badRequest("Expected a listing.");
+  const fields = {};
+  for (const key of ["title", "propertyType", "listingType"]) {
+    if (!(key in body)) continue;
+    if (typeof body[key] !== "string" || body[key].length > 160) throw badRequest("Invalid " + key);
+    fields[key] = body[key];
+  }
+  for (const key of ["price", "areaSqFt", "bedrooms"]) {
+    if (key in body) fields[key] = number(body[key], key, key === "bedrooms" ? 100 : Number.MAX_SAFE_INTEGER, key === "bedrooms");
+  }
+  if ("amenities" in body) {
+    if (!Array.isArray(body.amenities) || body.amenities.length > 50 ||
+        body.amenities.some(item => typeof item !== "string" || item.length > 80)) throw badRequest("Invalid amenities");
+    fields.amenities = body.amenities;
+  }
+  if ("location" in body) {
+    const location = body.location;
+    if (!location || typeof location !== "object" || Array.isArray(location)) throw badRequest("Invalid location");
+    fields.location = {};
+    for (const key of ["address", "city", "state", "locality", "pincode", "placeId"]) {
+      if (!(key in location)) continue;
+      if (typeof location[key] !== "string" || location[key].length > 500) throw badRequest("Invalid " + key);
+      fields.location[key] = location[key];
+    }
+    if ("latitude" in location || "longitude" in location) {
+      for (const key of ["latitude", "longitude"]) {
+        const value = location[key];
+        if (!Number.isFinite(value) || Math.abs(value) > (key === "latitude" ? 90 : 180)) throw badRequest("Invalid " + key);
+        fields.location[key] = value;
+      }
+    }
+  }
+  if (!Object.keys(fields).length) throw badRequest("No editable fields.");
+  return fields;
+}
+
+app.post("/api/properties", authenticate, async (req, res) => {
+  const property = await Property.create({ ...listingFields(req.body), owner: req.user.id });
+  res.status(201).json({ property });
+});
+
+async function listProperties(req, res) {
+  const filter = filters(req.query);
+  if (req.user) filter.owner = req.user._id;
+  const page = number(req.query.page ?? 1, "page", 10000, true);
+  const limit = number(req.query.limit ?? 12, "limit", 50, true);
+  if (!page || !limit) throw badRequest("Page and limit start at 1.");
+  const sort = { newest: "-createdAt -_id", priceAsc: "price _id", priceDesc: "-price _id" };
+  const order = req.query.sort ?? "newest";
+  if (typeof order !== "string" || !Object.hasOwn(sort, order)) throw badRequest("Invalid sort");
+  const [properties, total] = await Promise.all([
+    Property.find(filter).sort(sort[order]).skip((page - 1) * limit).limit(limit),
+    Property.countDocuments(filter),
+  ]);
+  res.json({ properties, total, page, limit });
+}
+
+app.get("/api/properties", listProperties);
+app.get("/api/properties/mine", authenticate, listProperties);
+
+app.get("/api/neighbourhoods", async (req, res) => {
+  if (!req.query.city) throw badRequest("Choose a city.");
+  const filter = filters({ ...req.query, listingType: req.query.listingType ?? "sale" });
+  const neighbourhoods = await Property.aggregate([
+    { $match: filter },
+    { $match: { "location.locality": { $type: "string", $ne: "" } } },
+    { $group: {
+      _id: "$location.locality", count: { $sum: 1 }, averagePrice: { $avg: "$price" },
+      minPrice: { $min: "$price" }, maxPrice: { $max: "$price" },
+      latitude: { $avg: "$location.latitude" }, longitude: { $avg: "$location.longitude" },
+    } },
+    { $sort: { count: -1, _id: 1 } },
+    { $project: { _id: 0, locality: "$_id", count: 1, averagePrice: { $round: ["$averagePrice", 0] },
+      minPrice: 1, maxPrice: 1, latitude: 1, longitude: 1 } },
+  ]).collation({ locale: "en", strength: 2 });
+  res.json({ listingType: filter.listingType, neighbourhoods });
+});
+
+app.param("id", (req, res, next, id) => {
+  if (!mongoose.isObjectIdOrHexString(id)) return res.status(400).json({ message: "Invalid property ID." });
+  next();
+});
+
+app.get("/api/properties/:id", async (req, res) => {
+  const property = await Property.findById(req.params.id);
+  if (!property) return res.status(404).json({ message: "Property not found." });
+  res.json({ property });
+});
+
+async function ownedProperty(req, res, next) {
+  const property = await Property.findById(req.params.id);
+  if (!property) return res.status(404).json({ message: "Property not found." });
+  if (!property.owner.equals(req.user._id)) return res.status(403).json({ message: "Only the owner can change this listing." });
+  req.property = property;
+  next();
+}
+
+app.put("/api/properties/:id", authenticate, ownedProperty, async (req, res) => {
+  req.property.set(listingFields(req.body));
+  await req.property.save();
+  res.json({ property: req.property });
+});
+
+app.delete("/api/properties/:id", authenticate, ownedProperty, async (req, res) => {
+  await req.property.deleteOne();
+  res.sendStatus(204);
+});
+
+app.use((req, res) => res.status(404).json({ message: "Route not found." }));
+
+app.use((error, req, res, next) => {
+  if (res.headersSent) return next(error);
+  if (error.name === "VersionError") return res.status(409).json({ message: "Listing changed. Refresh and retry." });
+  if (error.type === "entity.parse.failed") return res.status(400).json({ message: "Invalid JSON." });
+  if (error.status === 400) return res.status(400).json({ message: error.message });
+  if (error.name === "ValidationError" || error.name === "CastError") {
+    return res.status(400).json({ message: "Check the required fields and their values." });
+  }
+  if (error.status === 413) return res.sendStatus(413);
+  res.status(500).json({ message: "Server error." });
 });
 
 // Connect to MongoDB before accepting requests.

@@ -19,6 +19,8 @@ const propertySchema = new mongoose.Schema({
     state: { type: String, trim: true },
     pincode: { type: String, trim: true },
     placeId: { type: String, trim: true },
+    latitude: { type: Number, min: -90, max: 90 },
+    longitude: { type: Number, min: -180, max: 180 },
   },
   propertyType: { type: String, required: true, trim: true },
   bedrooms: { type: Number, min: 0, validate: Number.isInteger },
@@ -36,7 +38,10 @@ const propertySchema = new mongoose.Schema({
     required: true,
     enum: ["sale", "rent"],
   },
-}, { timestamps: true });
+}, { timestamps: true, optimisticConcurrency: true });
+
+propertySchema.index({ owner: 1, createdAt: -1 });
+propertySchema.index({ listingType: 1, price: 1 });
 
 const Property = mongoose.model("Property", propertySchema);
 
