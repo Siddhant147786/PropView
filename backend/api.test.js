@@ -76,3 +76,26 @@ test("owner permissions, listing filters, neighbourhood prices and deletion", as
   await request(path, 204, "DELETE", {}, owner);
   await request(path, 404);
 });
+
+test("validate, serve and remove listing images", async () => {
+  const { default: sharp } = await import("sharp");
+  const owner = await account("photos");
+  const listing = { title: "House", propertyType: "House", listingType: "sale", price: 1,
+    location: { address: "Example", city: "Delhi" } };
+  const created = await request("properties", 201, "POST", listing, owner);
+  const path = "properties/" + (await created.json()).property._id;
+  function form(bytes) {
+    const data = new FormData();
+    data.append("image", new Blob([bytes], { type: "image/png" }), "home.png");
+    return data;
+  }
+  await request(path + "/images", 400, "POST", form("bad"), owner);
+  const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: "red" } }).png().toBuffer();
+  for (const removeListing of [false, true]) {
+    const upload = await request(path + "/images", 201, "POST", form(png), owner);
+    const url = (await upload.json()).url.slice(5);
+    assert.equal((await request(url, 200)).headers.get("content-type"), "image/webp");
+    await request(removeListing ? path : path + "/" + url, 204, "DELETE", {}, owner);
+    await request(url, 404);
+  }
+});

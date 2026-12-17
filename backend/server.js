@@ -1,4 +1,8 @@
 import express from "express";
+import multer from "multer";
+import sharp from "sharp";
+import { mkdir, writeFile, rm } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import cookieParser from "cookie-parser";
 import mongoose from "mongoose";
 import bcrypt from "bcrypt";
@@ -326,6 +330,54 @@ app.put("/api/properties/:id", authenticate, ownedProperty, async (req, res) => 
 
 app.delete("/api/properties/:id", authenticate, ownedProperty, async (req, res) => {
   await req.property.deleteOne();
+  await Promise.all(req.property.images.map(removeFile));
+  res.sendStatus(204);
+});
+
+
+// Store only resized WebP files, never the original upload.
+const upload = multer({ limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 0 } });
+const uploadDir = fileURLToPath(new URL("./uploads/", import.meta.url));
+app.use("/api/images", express.static(uploadDir, { index: false }));
+
+async function removeFile(url) {
+  if (/^\/api\/images\/[a-f0-9]{32}\.webp$/.test(url)) {
+    await rm(uploadDir + url.split("/").pop(), { force: true });
+  }
+}
+
+app.post("/api/properties/:id/images", authenticate, ownedProperty, upload.single("image"), async (req, res) => {
+  if (!req.file) throw badRequest("Upload one image.");
+  if (req.property.images.length >= 10) throw badRequest("Maximum 10 images.");
+  const image = sharp(req.file.buffer, { limitInputPixels: 24000000 });
+  let data;
+  try {
+    const metadata = await image.metadata();
+    if (!["jpeg", "png", "webp"].includes(metadata.format)) throw new Error();
+    data = await image.rotate().resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true }).webp().toBuffer();
+  } catch {
+    throw badRequest("Use a valid JPEG, PNG or WebP up to 24 megapixels.");
+  }
+  const name = randomBytes(16).toString("hex") + ".webp";
+  const url = "/api/images/" + name;
+  await mkdir(uploadDir, { recursive: true });
+  await writeFile(uploadDir + name, data, { flag: "wx" });
+  try {
+    req.property.images.push(url);
+    await req.property.save();
+  } catch (error) {
+    await removeFile(url);
+    throw error;
+  }
+  res.status(201).json({ url });
+});
+
+app.delete("/api/properties/:id/images/:name", authenticate, ownedProperty, async (req, res) => {
+  const url = "/api/images/" + req.params.name;
+  if (!req.property.images.includes(url)) return res.sendStatus(404);
+  req.property.images.pull(url);
+  await req.property.save();
+  await removeFile(url);
   res.sendStatus(204);
 });
 
@@ -333,6 +385,9 @@ app.use((req, res) => res.status(404).json({ message: "Route not found." }));
 
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error);
+  if (error instanceof multer.MulterError) {
+    return res.status(error.code === "LIMIT_FILE_SIZE" ? 413 : 400).json({ message: error.message });
+  }
   if (error.name === "VersionError") return res.status(409).json({ message: "Listing changed. Refresh and retry." });
   if (error.type === "entity.parse.failed") return res.status(400).json({ message: "Invalid JSON." });
   if (error.status === 400) return res.status(400).json({ message: error.message });
