@@ -99,3 +99,40 @@ test("validate, serve and remove listing images", async () => {
     await request(url, 404);
   }
 });
+
+test("PropGuide handles missing configuration and a simulated provider response", async t => {
+  const cookie = await account("guide");
+  const body = { question: "What is available?", filters: { city: "Pune" } };
+  await request("propguide", 401, "POST", body);
+  await request("properties", 201, "POST", { title: "Sample", listingType: "rent", propertyType: "Flat",
+    price: 18000, location: { address: "Private street", city: "Pune" } }, cookie);
+  await request("propguide", 503, "POST", body, cookie);
+  const original = global.fetch;
+  let sent;
+  t.mock.method(global, "fetch", (url, opts) => {
+    if (url !== "https://api.openai.com/v1/responses") return original(url, opts);
+    sent = opts.body;
+    return Response.json({ output: [{ content: [{ type: "output_text", text: "Sample" }] }] });
+  });
+  process.env.OPENAI_API_KEY = "fake";
+  const reply = await request("propguide", 200, "POST", body, cookie);
+  assert.equal((await reply.json()).answer, "Sample");
+  assert.doesNotMatch(sent, /Private street|passwordHash|owner/);
+  delete process.env.OPENAI_API_KEY;
+});
+
+test("simulated Google callback creates one account across two logins", async t => {
+  const { OAuth2Client } = await import("google-auth-library");
+  t.mock.method(OAuth2Client.prototype, "getToken", async () => ({ tokens: { id_token: "fake" } }));
+  t.mock.method(OAuth2Client.prototype, "verifyIdToken", async () => ({ getPayload: () => ({ sub: "test-google" }) }));
+  const ids = new Set();
+  for (let i = 0; i < 2; i++) {
+    const start = await request("auth/google", 302);
+    const state = new URL(start.headers.get("location")).searchParams.get("state");
+    const callback = await request("auth/google/callback?state=" + state + "&code=test", 302, "GET", undefined, "oauthState=" + state);
+    const token = callback.headers.getSetCookie().find(item => item.startsWith("token=")).split(";")[0];
+    const me = await request("auth/me", 200, "GET", undefined, token);
+    ids.add((await me.json()).user.id);
+  }
+  assert.equal(ids.size, 1);
+});
